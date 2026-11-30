@@ -529,6 +529,55 @@ class TestGhReleasePlugin:
             assert ok is True
             assert not bin_dir.exists()
 
+    def test_download_retries_nonstandard_http_errors_and_stops_on_404(
+        self, tmp_path: Path
+    ) -> None:
+        dest = str(tmp_path / 'asset.tar.gz')
+        results = iter(
+            [
+                _completed(
+                    ['curl'],
+                    22,
+                    stderr='curl: (22) The requested URL returned error: 618',
+                ),
+                _completed(['curl'], 0),
+            ]
+        )
+        with (
+            mock.patch.object(ghrelease.shutil, 'which', return_value='/usr/bin/curl'),
+            mock.patch.object(
+                subprocess, 'run', side_effect=lambda *a, **kw: next(results)
+            ) as m_run,
+            mock.patch.object(ghrelease.time, 'sleep') as m_sleep,
+        ):
+            ghrelease.GhRelease._download(
+                'https://github.com/starship/starship/releases/latest/download/a.tar.gz',
+                dest,
+            )
+            assert m_run.call_count == 2
+            m_sleep.assert_called_once_with(2)
+
+        with (
+            mock.patch.object(ghrelease.shutil, 'which', return_value='/usr/bin/curl'),
+            mock.patch.object(
+                subprocess,
+                'run',
+                return_value=_completed(
+                    ['curl'],
+                    22,
+                    stderr='curl: (22) The requested URL returned error: 404',
+                ),
+            ) as m_run,
+            mock.patch.object(ghrelease.time, 'sleep') as m_sleep,
+        ):
+            with pytest.raises(RuntimeError, match='404'):
+                ghrelease.GhRelease._download(
+                    'https://github.com/starship/starship/releases/latest/download/missing.tar.gz',
+                    dest,
+                )
+            m_run.assert_called_once()
+            m_sleep.assert_not_called()
+
 
 class TestManifestResolver:
     @pytest.mark.parametrize('profile', tuple(PROFILE_SPECS.keys()))

@@ -7,6 +7,7 @@ import stat
 import subprocess
 import tarfile
 import tempfile
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -183,37 +184,52 @@ class GhRelease(dotbot.Plugin):
         return tag
 
     @staticmethod
-    def _download(url, dest_path):
-        if shutil.which('curl') is not None:
-            res = subprocess.run(
-                [
-                    'curl',
-                    '-fLSs',
-                    '--retry',
-                    '3',
-                    '--retry-delay',
-                    '2',
-                    '-o',
-                    dest_path,
-                    url,
-                ],
-                capture_output=True,
-                text=True,
-                check=False,
+    def _download(url, dest_path, max_attempts=3):
+        last_err = ''
+        use_curl = shutil.which('curl') is not None
+        for attempt in range(1, max_attempts + 1):
+            if attempt > 1:
+                time.sleep(2 * (attempt - 1))
+            if use_curl:
+                res = subprocess.run(
+                    [
+                        'curl',
+                        '-fLSs',
+                        '--retry',
+                        '3',
+                        '--retry-delay',
+                        '2',
+                        '-o',
+                        dest_path,
+                        url,
+                    ],
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                if res.returncode == 0:
+                    return
+                last_err = res.stderr.strip() or f'curl exited with {res.returncode}'
+                if 'returned error: 404' in last_err:
+                    break
+                continue
+            req = urllib.request.Request(
+                url, headers={'User-Agent': 'dotbot-ghrelease'}
             )
-            if res.returncode == 0:
+            try:
+                with (
+                    urllib.request.urlopen(req, timeout=60) as resp,
+                    open(dest_path, 'wb') as out,
+                ):
+                    shutil.copyfileobj(resp, out)
                 return
-            err = res.stderr.strip() or f'curl exited with {res.returncode}'
-            raise RuntimeError(f'Failed to download {url}: {err}')
-        req = urllib.request.Request(url, headers={'User-Agent': 'dotbot-ghrelease'})
-        try:
-            with (
-                urllib.request.urlopen(req, timeout=60) as resp,
-                open(dest_path, 'wb') as out,
-            ):
-                shutil.copyfileobj(resp, out)
-        except urllib.error.URLError as exc:
-            raise RuntimeError(f'Failed to download {url}: {exc}') from exc
+            except urllib.error.HTTPError as exc:
+                last_err = str(exc)
+                if exc.code == 404:
+                    break
+            except (urllib.error.URLError, TimeoutError) as exc:
+                last_err = str(exc)
+        raise RuntimeError(f'Failed to download {url}: {last_err}')
 
     @staticmethod
     def _safe_relpath(raw_name, strip_components=0):
