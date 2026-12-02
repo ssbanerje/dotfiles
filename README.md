@@ -35,9 +35,9 @@ Build and test the Ubuntu and Arch Linux containers locally (runs the full param
 
 You can also run the test tiers directly via `uv`:
 ```bash
-uv run --frozen --only-group dev pytest tests/unit
-uv run --frozen --only-group dev pytest tests/environment --profile macos
-uv run --frozen --only-group dev pytest tests/environment tests/container \
+uv run --only-group dev pytest tests/unit
+uv run --only-group dev pytest tests/environment --profile macos
+uv run --only-group dev pytest tests/environment tests/container \
   --docker-image ghcr.io/ssbanerje/dotfiles:ubuntu
 ```
 
@@ -93,7 +93,8 @@ Keep work/corporate hosts, tokens, proxy settings, and machine-specific tweaks o
 - `~/.ssh/config.local` and `~/.ssh/config.d/*.conf` — included first by `~/.ssh/config` (first-match-wins over `Host *`)
 - `~/.config/env.local.sh` — sourced by `~/.config/env.sh` (can call `PREPEND_PATH` / `APPEND_PATH`)
 - `~/.zshrc.local` and `~/.bashrc.local` — sourced at the end of `~/.zshrc` and `~/.bashrc`
-- `~/.tmux.conf.local` — sourced by `~/.tmux.conf` immediately before TPM initialization
+- `~/.tmux.conf.local` and `~/.tmux.conf.post.local` — sourced by `~/.tmux.conf` immediately before and after TPM initialization
+- `~/.config/nvim.local.lua` — executed at the end of Neovim startup by `editors/nvim/lua/polish.lua`
 
 
 ## Setup Development Environment
@@ -102,5 +103,5 @@ Install pre-commit hooks and run static + unit checks:
 ```bash
 uv tool install pre-commit
 pre-commit install
-uv run --frozen --only-group dev pytest tests/unit
+uv run --only-group dev pytest tests/unit
 ```

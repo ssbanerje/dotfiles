@@ -1,12 +1,10 @@
 #!/usr/bin/env bash
 
-# Ask before overwriting
-alias rm='rm -i'
-alias mv='mv -i'
-alias cp='cp -i'
-
-# ls/grep variants for Bash (OMZ provides these in Zsh)
+# Interactive safety & ls/grep aliases for Bash (OMZ provides these in Zsh)
 if [[ -n "${BASH_VERSION:-}" ]]; then
+  alias rm='rm -i'
+  alias mv='mv -i'
+  alias cp='cp -i'
   if [[ "$UNAME" == "Darwin" ]]; then
     alias ls='command ls -G'
   else
@@ -20,8 +18,8 @@ fi
 # Python
 alias ipython='ipython --TerminalInteractiveShell.editing_mode=vi'
 
-# Yazi wrapper that changes cwd on exit (unalias OMZ yarn plugin's `y=yarn` first)
-unalias y 2>/dev/null || true
+# Yazi wrapper that changes cwd on exit (unalias OMZ yarn plugin's `y` and `ya` first)
+unalias y ya 2>/dev/null || true
 function y() {
   local tmp cwd
   tmp="$(mktemp -t "yazi-cwd.XXXXXX")"
